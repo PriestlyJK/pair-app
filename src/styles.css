@@ -601,6 +601,8 @@ textarea.input { resize: none; min-height: 70px; }
 .arch small { font-weight: 900; color: var(--muted); font-size: 12px; }
 .photo-card h3 { white-space: nowrap; }
 .photo-card .polaroid { width: 54%; }
+.photo-card.wide { display: grid; grid-template-columns: 1fr 150px; grid-template-rows: auto 1fr; column-gap: 12px; align-items: start; }
+.photo-card.wide .polaroids { grid-column: 2; grid-row: 1 / 3; margin-top: 0; }
 .pair .cap { font-size: 13px; line-height: 1.3; }
 .cap-input { padding: 8px 12px; font-size: 16px; text-align: center; }
 .date-in { width: auto; flex: none; padding: 6px 10px; border-radius: 99px; font-size: 16px; min-height: 34px; }

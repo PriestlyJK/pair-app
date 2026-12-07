@@ -674,6 +674,7 @@ function HomeMain() {
       <CrownCard />
       <AuctionCard />
 
+      {s.profile.me.hideMeet ? <PhotoCard wide /> : (
       <div className="grid2">
         <PhotoCard />
         <div className="card col" style={{ gap: 6, alignItems: 'center', textAlign: 'center' }}>
@@ -682,12 +683,11 @@ function HomeMain() {
           <span className="small muted b">
             {next ? `следующая через ${diffDays(next, TODAY_KEY)} ${plural(diffDays(next, TODAY_KEY), 'день', 'дня', 'дней')}` : past.length ? `последняя ${human(past[past.length - 1])}` : 'пока не отмечали'}
           </span>
-          {!s.profile.me.hideMeet && (
-            <button className={'btn sm meet-btn ' + (metToday ? 'soft' : 'sage')} onClick={toggleToday}>{metToday ? 'Вместе ✓' : 'Мы встретились'}</button>
-          )}
+          <button className={'btn sm meet-btn ' + (metToday ? 'soft' : 'sage')} onClick={toggleToday}>{metToday ? 'Вместе ✓' : 'Мы встретились'}</button>
           <button className="linkish" onClick={() => s.go('calendar')}>все встречи в календаре</button>
         </div>
       </div>
+      )}
 
       <button className="card row" style={{ textAlign: 'left' }} onClick={() => s.go('board')}>
         <Img src="tracker/sprint_start" size={52} />

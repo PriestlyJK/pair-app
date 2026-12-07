@@ -198,10 +198,10 @@ function Memory() {
   })()
   return (
     <Screen title="Память" sub="Цифры, цитаты и письма в будущее" icon="memory/days_together">
-      <div className="stats3">
+      <div className="stats3" style={s.profile.me.hideMeet ? { gridTemplateColumns: '1fr 1fr' } : undefined}>
         <div><b>{days ?? '—'}</b><span>{days == null ? 'дата не указана' : plural(days, 'день', 'дня', 'дней')}</span></div>
         <div><b>{days == null ? '—' : Math.floor(days / 30.4)}</b><span>месяцев</span></div>
-        <div><b>{meets}</b><span>{plural(meets, 'встреча', 'встречи', 'встреч')}</span></div>
+        {!s.profile.me.hideMeet && <div><b>{meets}</b><span>{plural(meets, 'встреча', 'встречи', 'встреч')}</span></div>}
       </div>
 
       {memo && (

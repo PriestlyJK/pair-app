@@ -72,11 +72,11 @@ function TogetherHome() {
             <>
               <b>{days}</b>
               <div className="b">{plural(days, 'день', 'дня', 'дней')} вместе</div>
-              <div className="small muted b">с {humanY(s.settings.since)} · {meets} {plural(meets, 'встреча', 'встречи', 'встреч')}</div>
+              <div className="small muted b">с {humanY(s.settings.since)}{!s.profile.me.hideMeet && ` · ${meets} ${plural(meets, 'встреча', 'встречи', 'встреч')}`}</div>
             </>
           ) : (
             <>
-              <div className="b">{meets} {plural(meets, 'встреча', 'встречи', 'встреч')}</div>
+              <div className="b">{s.profile.me.hideMeet ? 'Вы вместе' : `${meets} ${plural(meets, 'встреча', 'встречи', 'встреч')}`}</div>
               <div className="small muted b">Дату, с которой вы вместе, можно указать в профиле</div>
             </>
           )}

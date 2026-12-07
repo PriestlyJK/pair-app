@@ -19,13 +19,14 @@ export function Shot({ p, locked, className = '' }: { p?: DayPhoto; locked?: boo
 }
 
 // Карточка на главной
-export function PhotoCard() {
+// wide — карточка на всю ширину (когда встречи на главной скрыты): текст слева, снимки справа
+export function PhotoCard({ wide }: { wide?: boolean }) {
   const g = useG()
   const s = useStore()
   const { today, streak, theme, post } = usePhotos()
   const name = useName()
   return (
-    <div className="card col photo-card" style={{ gap: 4 }}>
+    <div className={'card col photo-card' + (wide ? ' wide' : '')} style={{ gap: 4 }}>
       <button className="row" style={{ gap: 6, background: 'none', textAlign: 'left' }} onClick={() => s.go('together', 'photos')}>
         <Img src="common/camera" size={28} />
         <h3 className="grow">Фото дня</h3>
