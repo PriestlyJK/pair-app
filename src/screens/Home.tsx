@@ -5,7 +5,7 @@ import { PhotoCard } from './Photos'
 import { Img, Bar, Sheet, Coin, Ava, plural, useName, useG, usePartnerHere } from '../ui'
 import { PetView, useHasAccArt, ACC_ICON, type Pose } from '../pet'
 import { BBOX } from '../bbox'
-import { TOUCHES, SHOP, type Who } from '../data'
+import { TOUCHES, SHOP, NOTE_MAX, type DailyDoc, type Who } from '../data'
 import { TODAY_KEY, diffDays, human, isSunday, weekEnd, weekRange, weekStart } from '../dates'
 import { ProfileSheet } from './Profile'
 import { PushNudge } from '../push'
@@ -14,7 +14,7 @@ import { CrownCard, WheelButton, WheelSheet } from './Wheel'
 import { AuctionCard } from './Auction'
 import HobbyScreen, { HobbyButton } from './Hobby'
 import { HOBBY_ON } from '../hobby'
-import { SoonCard, ChallengeCard, HoldHands } from './HomeCards'
+import { SoonCard, ChallengeCard, HoldHands, TodayCard } from './HomeCards'
 
 // Дневник открывается с главной (#home/diary) — отдельным куском, только когда нужен
 const Diary = lazy(() => import('./Diary'))
@@ -415,6 +415,9 @@ function HomeMain() {
   const [walkMs, setWalkMs] = useState(0)
   const [lifted, setLifted] = useState(false)
   const [sent, setSent] = usePersist<Record<Who, Record<string, number>>>('sent', { me: {}, him: {} })
+  const [, setDaily] = usePersist<DailyDoc>('daily', {})
+  // «Написать»: своё сообщение вместо готового касания
+  const [note, setNote] = useState<string | null>(null)
   const name = useName()
   const g = useG()
   const [inbox, setInbox] = usePersist<PairEvent[]>('inbox', [])
@@ -534,13 +537,15 @@ function HomeMain() {
     s.setPet(p => ({ ...p, happiness: Math.min(100, p.happiness + 10) }))
     act('play', 2600, 'fx_sparkles', t.icon)
   }
-  function sendTouch(t: (typeof TOUCHES)[number]) {
+  function sendTouch(t: (typeof TOUCHES)[number], text?: string) {
     setSent(x => ({ ...x, me: { ...x.me, [t.id]: (x.me[t.id] ?? 0) + 1 } }))
-    sendEvent('touch', { id: t.id })
+    setDaily(d => ({ ...d, me: { ...d.me, touch: TODAY_KEY } }))
+    sendEvent('touch', text ? { id: t.id, text } : { id: t.id })
     setInbox([])
     setFlyer({ icon: t.icon, k: Date.now() })
     setTouchOpen(false)
-    setTimeout(() => s.toast(`«${t.name}» отправлено`, t.icon), 500)
+    setNote(null)
+    setTimeout(() => s.toast(text ? 'Сообщение отправлено' : `«${t.name}» отправлено`, t.icon), 500)
     setTimeout(() => setFlyer(null), 1200)
   }
 
@@ -648,6 +653,8 @@ function HomeMain() {
         </div>
       )}
 
+      <TodayCard onTouch={() => setTouchOpen(true)} />
+
       <PushNudge />
 
       <button className="think" onClick={() => setTouchOpen(true)}>
@@ -675,7 +682,9 @@ function HomeMain() {
           <span className="small muted b">
             {next ? `следующая через ${diffDays(next, TODAY_KEY)} ${plural(diffDays(next, TODAY_KEY), 'день', 'дня', 'дней')}` : past.length ? `последняя ${human(past[past.length - 1])}` : 'пока не отмечали'}
           </span>
-          <button className={'btn sm meet-btn ' + (metToday ? 'soft' : 'sage')} onClick={toggleToday}>{metToday ? 'Вместе ✓' : 'Мы встретились'}</button>
+          {!s.profile.me.hideMeet && (
+            <button className={'btn sm meet-btn ' + (metToday ? 'soft' : 'sage')} onClick={toggleToday}>{metToday ? 'Вместе ✓' : 'Мы встретились'}</button>
+          )}
           <button className="linkish" onClick={() => s.go('calendar')}>все встречи в календаре</button>
         </div>
       </div>
@@ -691,16 +700,29 @@ function HomeMain() {
         </div>
       </button>
 
-      <Sheet open={touchOpen} onClose={() => setTouchOpen(false)} title="Думаю о тебе" icon="touches/touch_button">
+      <Sheet open={touchOpen} onClose={() => { setTouchOpen(false); setNote(null) }} title="Думаю о тебе" icon="touches/touch_button">
         <p className="muted b small">{getLink() ? `${g.He} получит сразу, а если приложение закрыто — увидит, когда откроет` : 'Заработает, когда вы будете в паре'}</p>
-        <div className="touch-grid">
-          {TOUCHES.map(t => (
-            <button key={t.id} onClick={() => sendTouch(t)}>
-              <Img src={t.icon} />
-              {t.name}
-            </button>
-          ))}
-        </div>
+        {note == null ? (
+          <>
+            <div className="touch-grid">
+              {TOUCHES.filter(t => t.id !== 'note').map(t => (
+                <button key={t.id} onClick={() => sendTouch(t)}>
+                  <Img src={t.icon} />
+                  {t.name}
+                </button>
+              ))}
+            </div>
+            <button className="btn wide soft note-btn" onClick={() => setNote('')}><Img src="touches/note" size={30} />Написать своё</button>
+          </>
+        ) : (
+          <form className="col note-form" style={{ gap: 10 }} onSubmit={e => { e.preventDefault(); const t = note.trim(); if (t) sendTouch(TOUCHES.find(x => x.id === 'note')!, t) }}>
+            <textarea className="input" rows={4} maxLength={NOTE_MAX} autoFocus placeholder="Комплимент, признание или что угодно своё" value={note} onChange={e => setNote(e.target.value)} />
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn soft grow" onClick={() => setNote(null)}>Назад</button>
+              <button className="btn grow" disabled={!note.trim()}>Отправить</button>
+            </div>
+          </form>
+        )}
       </Sheet>
 
       {/* Все непрочитанные касания: на главной видно только последнее и «и ещё N» */}

@@ -66,7 +66,8 @@ export function hoursToHungry(p: Pet, now = Date.now()) {
 // owner — у кого купон (купил за свои монеты и может предъявить)
 export interface MyCoupon { uid: number; id: string; name: string; icon: string; size: string; used?: boolean; owner?: Who }
 export type Gender = 'f' | 'm'
-export interface Profile { name: string; photo: string | null; ready?: boolean; g?: Gender; bday?: string }
+// hideMeet — убрать кнопку «Мы встретились» с главной (у каждого своя настройка, отметить можно в календаре)
+export interface Profile { name: string; photo: string | null; ready?: boolean; g?: Gender; bday?: string; hideMeet?: boolean }
 export interface RoomPos { x: number; y: number; flip?: boolean }
 export interface RoomState { pos: Record<string, RoomPos>; hidden: string[] }
 // Настройки пары: заполняются при первом запуске, меняются в профиле
@@ -150,12 +151,16 @@ const TOUCH_NAME: Record<string, [string, string]> = {
   hug: ['обнимает тебя', 'touches/hug'], kiss: ['целует тебя', 'touches/kiss'], miss: ['скучает', 'touches/miss_you'],
   call: ['просит позвонить', 'touches/call_me'], proud: ['гордится тобой', 'touches/proud'],
   morning: ['желает доброго утра', 'touches/good_morning'], night: ['желает спокойной ночи', 'touches/good_night'],
+  love: ['говорит: «Люблю тебя»', 'touches/love_you'],
 }
 export function describe(e: PairEvent, who: string, g: Gender = 'm'): { text: string; icon: string } | null {
   const p = e.payload as Record<string, string>
   const v = (m: string, f: string) => (g === 'f' ? f : m)
   switch (e.kind) {
-    case 'touch': { const t = TOUCH_NAME[p.id]; return t ? { text: `${who} ${t[0]}`, icon: t[1] } : null }
+    case 'touch': {
+      if (p.id === 'note') return p.text ? { text: `${who}: ${p.text}`, icon: 'touches/note' } : null
+      const t = TOUCH_NAME[p.id]; return t ? { text: `${who} ${t[0]}`, icon: t[1] } : null
+    }
     case 'photo': return { text: p.day && p.day < TODAY_KEY ? `${who} ${v('добавил', 'добавила')} фото за ${human(p.day)}` : `${who} ${v('выложил', 'выложила')} фото дня`, icon: 'common/camera' }
     case 'task_part': return { text: `${who} ${v('сделал', 'сделала')} свою часть «${p.title}» — отметь свою`, icon: 'common/check_cookie' }
     case 'task': return { text: `${who} ${v('закрыл', 'закрыла')} задачу «${p.title}»`, icon: 'common/check_cookie' }

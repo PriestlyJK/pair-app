@@ -75,7 +75,9 @@ export const COLUMNS: { id: Status; name: string; icon: string }[] = [
 ]
 
 // ---------- Касания ----------
+// note — своё сообщение: текст пишет отправитель
 export const TOUCHES = [
+  { id: 'love', name: 'Люблю тебя', icon: 'touches/love_you' },
   { id: 'hug', name: 'Объятие', icon: 'touches/hug' },
   { id: 'kiss', name: 'Поцелуй', icon: 'touches/kiss' },
   { id: 'miss', name: 'Скучаю', icon: 'touches/miss_you' },
@@ -83,7 +85,14 @@ export const TOUCHES = [
   { id: 'proud', name: 'Горжусь тобой', icon: 'touches/proud' },
   { id: 'morning', name: 'Доброе утро', icon: 'touches/good_morning' },
   { id: 'night', name: 'Спокойной ночи', icon: 'touches/good_night' },
+  { id: 'note', name: 'Написать', icon: 'touches/note' },
 ]
+export const NOTE_MAX = 200
+
+// Набор дня: у каждого своя половина. touch — в какой день я отправил(а) касание, paid — за какой день монеты уже получены
+export interface Daily { touch?: string; paid?: string }
+export type DailyDoc = Partial<Record<Who, Daily>>
+export const DAILY_COINS = 10
 
 // ---------- Календарь, настроение, цикл ----------
 export const MOODS = [

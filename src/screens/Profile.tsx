@@ -96,6 +96,10 @@ export function ProfileSheet() {
           <input type="checkbox" checked={s.settings.cycle} onChange={e => s.setSettings(x => ({ ...x, cycle: e.target.checked }))} />
           <span className="b grow">Календарь цикла</span>
         </label>
+        <label className="row" style={{ gap: 10 }}>
+          <input type="checkbox" checked={!s.profile.me.hideMeet} onChange={e => s.setProfile(p => ({ ...p, me: { ...p.me, hideMeet: e.target.checked ? undefined : true } }))} />
+          <span className="b grow">Кнопка «Мы встретились» на главной<small className="muted b" style={{ display: 'block', fontSize: 12 }}>только у тебя; встречу всегда можно отметить в календаре</small></span>
+        </label>
       </div>
 
       {cloud && link && <PushSection />}

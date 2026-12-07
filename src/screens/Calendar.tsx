@@ -55,6 +55,13 @@ export default function Calendar() {
   const [sel, setSel] = useState(TODAY_KEY)
   const [photoOpen, setPhotoOpen] = useState(false)
   const [moodOpen, setMoodOpen] = useState(false)
+  // С карточки «Сегодня» на главной (#calendar/mood) — сразу окно настроения
+  useEffect(() => {
+    if (s.sub !== 'mood') return
+    s.go('calendar')
+    setMoodOpen(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.sub])
   const [cycleOpen, setCycleOpen] = useState(false)
   const [meetOpen, setMeetOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)

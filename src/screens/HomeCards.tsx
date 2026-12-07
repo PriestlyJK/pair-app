@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useStore, usePersist } from '../store'
-import { onLive, sendLive } from '../sync'
-import { Img, Ava, plural, useName, useG, usePartnerHere } from '../ui'
-import type { Who } from '../data'
+import { getStatus, onLive, onStatus, sendLive } from '../sync'
+import { Img, Ava, Coin, plural, useName, useG, usePartnerHere } from '../ui'
+import { DAILY_COINS, type DailyDoc, type Who } from '../data'
+import type { Photos } from '../photos'
 import { TODAY_KEY, diffDays } from '../dates'
 import { nextEvent } from '../days'
-import { CH_KINDS, REWARD, type Challenge, type ChKind } from './TogetherSections'
+import { CH_KINDS, REWARD, type Challenge, type ChKind, type Thanks } from './TogetherSections'
 
 // «Скоро»: день рождения, годовщина или круглая дата в ближайшую неделю. В остальные дни карточки нет.
 export function SoonCard() {
@@ -119,6 +120,52 @@ export function HoldHands({ onJoined }: { onJoined: () => void }) {
         <Img src="common/two_hearts" />
       </button>
       {text && <span key={text}>{text}</span>}
+    </div>
+  )
+}
+
+// «Сегодня»: дела дня в одном месте, чтобы ничего не забыть. Нажатие ведёт туда, где это делается.
+// Всё сделано — +10 монет, один раз за день. Напоминаний нет: карточка просто видна на главной.
+const paidDays = new Set<string>()
+export function TodayCard({ onTouch }: { onTouch: () => void }) {
+  const s = useStore()
+  const status = useSyncExternalStore(onStatus, getStatus)
+  const [photos] = usePersist<Photos>('photos', {})
+  const [moods] = usePersist<Partial<Record<Who, Record<string, unknown>>>>('moods', {})
+  const [thanks] = usePersist<Thanks[]>('thanks', [])
+  const [daily, setDaily] = usePersist<DailyDoc>('daily', {})
+  const ph = photos[TODAY_KEY]?.me
+  const items = [
+    { id: 'photo', name: 'Фото дня', icon: 'common/camera', done: !!ph && !ph.late, open: () => s.go('together', 'photos') },
+    { id: 'mood', name: 'Настроение', icon: 'calendar/mood/mood_good', done: !!moods.me?.[TODAY_KEY], open: () => s.go('calendar', 'mood') },
+    { id: 'thanks', name: 'Спасибо', icon: 'talk/gratitude', done: thanks.some(t => t.who === 'me' && t.date === TODAY_KEY), open: () => s.go('together', 'gratitude') },
+    { id: 'touch', name: 'Касание', icon: 'touches/touch_button', done: daily.me?.touch === TODAY_KEY, open: onTouch },
+  ]
+  const n = items.filter(x => x.done).length
+  const all = n === items.length
+  const paid = daily.me?.paid === TODAY_KEY
+  useEffect(() => {
+    if (!all || paid || paidDays.has(TODAY_KEY) || (status !== 'online' && status !== 'local')) return
+    paidDays.add(TODAY_KEY)
+    setDaily(d => ({ ...d, me: { ...d.me, paid: TODAY_KEY } }))
+    s.earn(DAILY_COINS, `Всё на сегодня: +${DAILY_COINS}`, 'common/today')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, paid, status])
+  return (
+    <div className={'card today' + (all ? ' all' : '')}>
+      <div className="row today-head">
+        <Img src="common/today" size={30} />
+        <h3 className="grow">Сегодня</h3>
+        {paid ? <span className="today-got">+{DAILY_COINS} получено</span> : <span className="today-n">{n} из {items.length}<Coin n={`+${DAILY_COINS}`} size={16} /></span>}
+      </div>
+      <div className="today-row">
+        {items.map(x => (
+          <button key={x.id} className={x.done ? 'done' : ''} onClick={x.open} aria-label={x.name + (x.done ? ': сделано' : '')}>
+            <span className="today-ic"><Img src={x.icon} />{x.done && <Img src="common/check_cookie" className="today-ok" />}</span>
+            <small>{x.name}</small>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
