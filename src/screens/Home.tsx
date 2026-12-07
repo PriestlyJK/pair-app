@@ -15,6 +15,8 @@ import { AuctionCard } from './Auction'
 import HobbyScreen, { HobbyButton } from './Hobby'
 import { HOBBY_ON } from '../hobby'
 import { SoonCard, ChallengeCard, HoldHands, TodayCard } from './HomeCards'
+import { WeatherSheet } from './WeatherSheet'
+import { useWeather, WX_ICON, type Wx } from '../weather'
 
 // Дневник открывается с главной (#home/diary) — отдельным куском, только когда нужен
 const Diary = lazy(() => import('./Diary'))
@@ -143,15 +145,21 @@ const PET_CANVAS = 0.4 // ширина холста питомца в долях
 
 // Что кот «принёс»: касание от партнёра или мысль о том, кто давно не заходил
 interface Carry { icon?: string; ava?: Who; label: string; onTap: () => void }
+// Погода в окне: комната своя на каждую погоду, капли и снежинки падают только за стеклом
+type RoomWx = { kind: Wx; heavy: boolean } | null
+// Где стекло окна на картинке комнаты (доли), маска — по самой картинке
+const GLASS = { left: '33.496%', top: '19.336%', width: '32.617%', height: '21.615%' }
+const MASK = 'url(assets/pet/room/window_mask.png)'
+
 interface RoomProps {
-  tod: Tod; pose: Pose; fx: string | null; bowlFull: boolean; toy?: string | null; bowlHidden?: boolean
+  tod: Tod; wx?: RoomWx; pose: Pose; fx: string | null; bowlFull: boolean; toy?: string | null; bowlHidden?: boolean
   carry?: Carry | null
   edit?: boolean; onEditDone?: () => void
   walkMs?: number
   onPet?: () => void; onFloor?: (x: number, y: number) => void; onPetDrag?: (dragging: boolean) => void
 }
 
-export function Room({ tod, pose, fx, bowlFull, toy, carry, bowlHidden = false, edit = false, onEditDone, walkMs = 0, onPet, onFloor, onPetDrag }: RoomProps) {
+export function Room({ tod, wx = null, pose, fx, bowlFull, toy, carry, bowlHidden = false, edit = false, onEditDone, walkMs = 0, onPet, onFloor, onPetDrag }: RoomProps) {
   const { pet, owned, room, setRoom, toast } = useStore()
   const layer = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null)
@@ -259,7 +267,7 @@ export function Room({ tod, pose, fx, bowlFull, toy, carry, bowlHidden = false, 
 
   return (
     <>
-    <div className={'room ' + tod + (edit ? ' edit' : '')}>
+    <div className={'room ' + tod + (wx && wx.kind !== 'clear' ? ' wx-' + wx.kind : '') + (edit ? ' edit' : '')}>
       <div
         className="room-layer"
         ref={layer}
@@ -268,7 +276,13 @@ export function Room({ tod, pose, fx, bowlFull, toy, carry, bowlHidden = false, 
         onPointerUp={up}
         onPointerCancel={() => { drag.current = null; floor.current = null; liveRef.current = null; setLive(null); onPetDrag?.(false) }}
       >
-        <img className="bg" src={`assets/pet/room/room_${tod}.webp`} alt="" draggable={false} />
+        <img className="bg" src={`assets/pet/room/room_${tod}${wx && wx.kind !== 'clear' ? '_' + wx.kind : ''}.webp`} alt="" draggable={false} />
+        {wx && (wx.kind === 'rain' || wx.kind === 'snow') && (
+          <div className={'precip ' + wx.kind} style={{ ...GLASS, WebkitMaskImage: MASK, maskImage: MASK }} aria-hidden>
+            <i className="far" style={{ backgroundImage: `url(assets/pet/effects/${wx.kind === 'rain' ? 'rain_drops' : 'snowflakes'}.webp)` }} />
+            {wx.heavy && <i className="near" style={{ backgroundImage: `url(assets/pet/effects/${wx.kind === 'rain' ? 'rain_drops' : 'snowflakes'}.webp)` }} />}
+          </div>
+        )}
         {curtains && (() => {
           const cb = BBOX['shop/furniture/curtains'] ?? [0.05, 0.07, 0.95, 0.93]
           const mid = (cb[0] + cb[2]) / 2
@@ -382,9 +396,16 @@ function HomeMain() {
   const [manual, setManual] = useState<Tod | null>(null)
   const [atBowl, setAtBowl] = useState(false)
   const tod = manual ?? auto
+  // Погода за окном: своя или партнёра (выбор в шторке), ручная — до возвращения в приложение, как время суток
+  const mine = useWeather(s.profile.me.city)
+  const his = useWeather(s.profile.him.city)
+  const [wxManual, setWxManual] = useState<Wx | null>(null)
+  const [wxOpen, setWxOpen] = useState(false)
+  const liveWx = s.profile.me.wsrc === 'him' && s.profile.him.city ? his : mine
+  const wx = wxManual ? { kind: wxManual, heavy: true } : liveWx ? { kind: liveWx.kind, heavy: liveWx.heavy } : null
   useEffect(() => {
     const tick = () => setAuto(autoTod())
-    const onVis = () => { if (document.visibilityState === 'visible') { setManual(null); tick() } }
+    const onVis = () => { if (document.visibilityState === 'visible') { setManual(null); setWxManual(null); tick() } }
     const id = setInterval(tick, 30_000)
     document.addEventListener('visibilitychange', onVis)
     window.addEventListener('focus', onVis)
@@ -590,7 +611,7 @@ function HomeMain() {
 
       <div>
         <div className="room-wrap">
-          <Room tod={tod} pose={pose} fx={fx} onPet={tapPet} bowlFull={pet.satiety >= HUNGRY} toy={toy} bowlHidden={pose === 'eat' && atBowl}
+          <Room tod={tod} wx={wx} pose={pose} fx={fx} onPet={tapPet} bowlFull={pet.satiety >= HUNGRY} toy={toy} bowlHidden={pose === 'eat' && atBowl}
             edit={edit} onEditDone={() => setEdit(false)} walkMs={walkMs} onFloor={onFloor} onPetDrag={d => { if (d) stopEating(); setLifted(d) }}
             carry={lifted || walkMs ? null : carry} />
           {!edit && <HoldHands onJoined={joined} />}
@@ -606,6 +627,10 @@ function HomeMain() {
                   <Img src={t === 'day' ? 'common/sun' : t === 'evening' ? 'common/cloud' : 'common/moon'} />
                 </button>
               ))}
+              <i className="tod-sep" />
+              <button className="wx-btn" onClick={() => setWxOpen(true)} aria-label="Погода за окном">
+                <Img src={wx && wx.kind !== 'clear' ? WX_ICON[wx.kind] : 'common/weather'} />
+              </button>
             </div>
           </div>
           {edit
@@ -748,6 +773,7 @@ function HomeMain() {
       </Sheet>
 
       <WheelSheet open={wheelOpen} onClose={() => setWheelOpen(false)} />
+      <WeatherSheet open={wxOpen} onClose={() => setWxOpen(false)} mine={mine} his={his} manual={wxManual} onManual={setWxManual} />
 
       <Sheet open={petOpen} onClose={() => setPetOpen(false)} title={pet.name} icon="pet/ui/level_badge">
         <PetSheet />

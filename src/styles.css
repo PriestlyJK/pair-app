@@ -211,6 +211,35 @@ textarea.input { resize: none; min-height: 70px; }
 .tod button { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; opacity: .45; }
 .tod button.on { background: #fff; opacity: 1; box-shadow: 0 2px 6px -3px rgba(90, 59, 46, .6); }
 .tod img { width: 24px; height: 24px; }
+.tod-sep { width: 1.5px; margin: 6px 2px; border-radius: 1px; background: rgba(139, 94, 60, .18); }
+.tod .wx-btn { opacity: 1; }
+
+/* Погода: капли и снежинки за стеклом — две текстуры разного размера, лента едет вниз (дождь чуть наискосок) */
+.room.day.wx-cloudy, .room.day.wx-rain { --tint: brightness(.95) saturate(.9); --ptint: brightness(.97) saturate(.94); }
+.room.day.wx-snow { --tint: brightness(.98) saturate(.92); }
+.precip { position: absolute; overflow: hidden; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.precip i { position: absolute; left: 0; background-repeat: repeat; background-size: var(--t) var(--t); will-change: transform; }
+.precip.rain i { --t: 84px; width: calc(100% + var(--t)); height: calc(100% + 3 * var(--t)); top: calc(-3 * var(--t)); opacity: .8; animation: wx-rain 1.15s linear infinite; }
+.precip.rain i.near { --t: 128px; opacity: 1; animation-duration: .85s; }
+@keyframes wx-rain { to { transform: translate(calc(-1 * var(--t)), calc(3 * var(--t))); } }
+.precip.snow i { --t: 80px; left: -8px; width: calc(100% + 16px); height: calc(100% + var(--t)); top: calc(-1 * var(--t)); opacity: .9; animation: wx-snow 7s linear infinite; }
+.precip.snow i.near { --t: 120px; opacity: 1; animation-duration: 5s; }
+@keyframes wx-snow { 25% { transform: translate(5px, calc(.25 * var(--t))); } 75% { transform: translate(-5px, calc(.75 * var(--t))); } to { transform: translate(0, var(--t)); } }
+.room.night .precip { filter: brightness(.7); }
+.room:not(.night) .precip.snow { filter: drop-shadow(0 0 1.2px rgba(70, 90, 130, .55)); }
+@media (prefers-reduced-motion: reduce) { .precip i { animation: none; } }
+
+.wx-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px 8px 8px; border-radius: 18px; background: var(--card); border: 1.5px solid var(--line); text-align: left; }
+.wx-row.on { border-color: var(--apricot); background: #fff; box-shadow: 0 4px 12px -8px rgba(139, 94, 60, .6); }
+.wx-row:disabled { opacity: .6; }
+.wx-now { display: flex; align-items: center; gap: 4px; font-weight: 900; font-size: 15px; }
+.wx-now img { width: 28px; height: 28px; }
+.wx-hit { display: flex; flex-direction: column; align-items: flex-start; padding: 9px 12px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--line); text-align: left; }
+.wx-hit span { font-size: 12px; font-weight: 800; color: var(--muted); }
+.wx-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.wx-pick button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; border-radius: 16px; background: var(--card); border: 1.5px solid var(--line); font-size: 11px; font-weight: 800; line-height: 1.1; text-align: center; }
+.wx-pick button.on { border-color: var(--apricot); background: #fff; }
+.wx-pick img { width: 36px; height: 36px; }
 
 .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .stat { display: flex; flex-direction: column; gap: 4px; }

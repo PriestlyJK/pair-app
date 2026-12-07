@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import type { City } from './weather'
 import { DI, type Task, type Who } from './data'
 import { TODAY_KEY, diffDays, human, type CycleDay } from './dates'
 import { moveImagesToFiles } from './photos'
@@ -66,8 +67,9 @@ export function hoursToHungry(p: Pet, now = Date.now()) {
 // owner — у кого купон (купил за свои монеты и может предъявить)
 export interface MyCoupon { uid: number; id: string; name: string; icon: string; size: string; used?: boolean; owner?: Who }
 export type Gender = 'f' | 'm'
-// hideMeet — убрать кнопку «Мы встретились» с главной (у каждого своя настройка, отметить можно в календаре)
-export interface Profile { name: string; photo: string | null; ready?: boolean; g?: Gender; bday?: string; hideMeet?: boolean }
+// hideMeet — скрыть встречи (карточку на главной и счётчики), у каждого своя настройка; отмечать можно в календаре
+// city — свой город для погоды за окном; wsrc: 'him' — за окном погода партнёра, а не своя
+export interface Profile { name: string; photo: string | null; ready?: boolean; g?: Gender; bday?: string; hideMeet?: boolean; city?: City; wsrc?: 'him' }
 export interface RoomPos { x: number; y: number; flip?: boolean }
 export interface RoomState { pos: Record<string, RoomPos>; hidden: string[] }
 // Настройки пары: заполняются при первом запуске, меняются в профиле
