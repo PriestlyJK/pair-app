@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
-import { useStore, usePersist, describe, hoursToHungry, HUNGRY, type Pet, type RoomPos } from '../store'
-import { sendEvent, getLink, type PairEvent } from '../sync'
+import { useStore, usePersist, describe, hoursToHungry, HUNGRY, type Pet, type RoomPos, type RoomState } from '../store'
+import { sendEvent, getLink, onEvent, type PairEvent } from '../sync'
 import { PhotoCard } from './Photos'
 import { Img, Bar, Sheet, Coin, Ava, plural, useName, useG, usePartnerHere } from '../ui'
 import { PetView, useHasAccArt, ACC_ICON, type Pose } from '../pet'
+import { SIDE_MOTIONS, TURN_MS, type CatMotion } from '../petAnimation'
+import { footprint, findPath, freeSpot, pathLength, segLength, type Obstacle, type Pt } from '../petPath'
 import { BBOX } from '../bbox'
 import { TOUCHES, SHOP, NOTE_MAX, type DailyDoc, type Who } from '../data'
 import { TODAY_KEY, diffDays, human, isSunday, weekEnd, weekRange, weekStart } from '../dates'
@@ -104,6 +106,30 @@ function defaults(owned: string[]) {
 }
 export const petDefault = (owned: string[]): RoomPos => ({ x: owned.includes('bed') ? 0.3 : 0.45, y: 0.915 })
 
+// Мягкие вещи (ковёр, подушку, плед) кот переступает, остальную мебель на полу обходит
+const WALKABLE = new Set(['rug', 'pillow', 'blanket'])
+// Куда кот запрыгивает и устраивается
+const HOPS = ['armchair', 'bed']
+type Thing = { id: string; x: number; y: number; w: number; h: number }
+// Мебель на полу: где стоит (низ видимой части), ширина и высота картинки в долях комнаты
+function thingsOf(owned: string[], room: RoomState): Thing[] {
+  const furn = owned.filter(id => FURN[id] && id !== 'curtains')
+  const defs = defaults(furn)
+  return furn.filter(id => defs[id] && !room.hidden.includes(id) && kindOf(id) === 'floor').map(id => {
+    const p = room.pos[id] ?? defs[id]
+    const w = defs[id].w * depth(p.y) / depth(defs[id].y)
+    const b = BBOX[FURN[id].icon] ?? [0, 0, 1, 1]
+    return { id, x: p.x, y: p.y, w, h: (w * (b[3] - b[1])) / (b[2] - b[0]) / 1.5 }
+  })
+}
+function obstaclesOf(owned: string[], room: RoomState): Obstacle[] {
+  const out = thingsOf(owned, room).filter(t => !WALKABLE.has(t.id)).map(t => footprint(t.id, t.x, t.y, t.w, t.h))
+  const b = bowlPos(room.pos.bowl), w = BOWL.w * depth(b.y) / depth(BOWL.y)
+  out.push(footprint('bowl', b.x, b.y, w * 0.7, w * 0.35))
+  return out
+}
+const PET_BOUNDS = { x: [0.08, 0.92] as [number, number], y: BOUNDS.pet }
+
 // Ставит картинку так, чтобы её видимая часть была шириной w и стояла низом на y
 function Placed({ src, x, y, w, canvas, z, flip, className = '', children, style, onPointerDown }: {
   src: string; x: number; y: number; w?: number; canvas?: number; z?: number; flip?: boolean; className?: string; children?: ReactNode
@@ -125,7 +151,8 @@ function Placed({ src, x, y, w, canvas, z, flip, className = '', children, style
         ...style,
       }}
     >
-      {flip ? <div className="flipper">{content}</div> : content}
+      {/* У кота (есть дети) обёртка есть всегда: если она появляется при развороте, кот создаётся заново и анимация сбивается */}
+      {children ? <div className={'flipper' + (flip ? '' : ' off')}>{content}</div> : flip ? <div className="flipper">{content}</div> : content}
     </div>
   )
 }
@@ -153,13 +180,14 @@ const MASK = 'url(assets/pet/room/window_mask.png)'
 
 interface RoomProps {
   tod: Tod; wx?: RoomWx; pose: Pose; fx: string | null; bowlFull: boolean; toy?: string | null; bowlHidden?: boolean
+  motion?: CatMotion; motionToken?: number
   carry?: Carry | null
   edit?: boolean; onEditDone?: () => void
-  walkMs?: number
-  onPet?: () => void; onFloor?: (x: number, y: number) => void; onPetDrag?: (dragging: boolean) => void
+  walkMs?: number; walkDelay?: number
+  onPet?: () => void; onFloor?: (x: number, y: number, raw: Pt) => void; onPetDrag?: (dragging: boolean) => void
 }
 
-export function Room({ tod, wx = null, pose, fx, bowlFull, toy, carry, bowlHidden = false, edit = false, onEditDone, walkMs = 0, onPet, onFloor, onPetDrag }: RoomProps) {
+export function Room({ tod, wx = null, pose, fx, bowlFull, toy, carry, bowlHidden = false, edit = false, onEditDone, walkMs = 0, walkDelay = 0, motion, motionToken = 0, onPet, onFloor, onPetDrag }: RoomProps) {
   const { pet, owned, room, setRoom, toast } = useStore()
   const layer = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: string; sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null)
@@ -183,7 +211,7 @@ export function Room({ tod, wx = null, pose, fx, bowlFull, toy, carry, bowlHidde
   }
 
   const hasBed = shown.includes('bed')
-  const onBed = pose === 'sleep' && hasBed && live?.id !== 'pet'
+  const onBed = (pose === 'sleep' || motion === 'wake') && hasBed && live?.id !== 'pet'
   const bed: RoomPos = hasBed ? posOf('bed') : { x: 0.5, y: 0.835 }
   // Лежанка нарисована в три четверти: подушка левее центра картинки, а передний борт стоит перед тем, кто внутри.
   // bedAt — точка картинки лежанки (u, v — доли холста) в координатах комнаты, bedUV — обратно.
@@ -209,10 +237,11 @@ export function Room({ tod, wx = null, pose, fx, bowlFull, toy, carry, bowlHidde
     return t.v > 0.45 && t.v < 0.7 && t.u > 0.18 && t.u < 0.72
   })()))
   const petZ = live?.id === 'pet' || (inBed && live?.id === 'bed') ? 141 : onBed ? Math.round(bed.y * 100) + 1 : sitOn ? Math.round(sitOn.p.y * 100) + 1 : Math.round(pp.y * 100) + 1
-  const key = `pet/${pet.breed}/${pet.stage}_${pose}`
+  const animReady = pet.breed === 'domestic_ginger' && pet.stage === 'baby' && !pet.acc
+  const key = `pet/${pet.breed}/${pet.stage}_${animReady ? 'idle' : pose}`
   const bb = BBOX[key] ?? [0, 0, 1, 1]
   const hungry = pet.satiety < HUNGRY && pose !== 'eat' && tod !== 'night'
-  const toyX = clamp(pp.x + (pp.flip ? 0.13 : -0.13), 0.08, 0.92)
+  const toyX = clamp(pp.x + (animReady ? pp.flip ? -0.13 : 0.13 : pp.flip ? 0.13 : -0.13), 0.08, 0.92)
 
   function local(e: { clientX: number; clientY: number }) {
     const r = layer.current!.getBoundingClientRect()
@@ -220,7 +249,7 @@ export function Room({ tod, wx = null, pose, fx, bowlFull, toy, carry, bowlHidde
   }
   function down(e: RPointerEvent<HTMLDivElement>, id: string) {
     if (id !== 'pet' && !edit) return
-    if (id === 'pet' && onBed) return // спящего не таскаем
+    if (id === 'pet' && onBed) { e.stopPropagation(); onPet?.(); return }
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
     const p = posOf(id)
@@ -259,7 +288,7 @@ export function Room({ tod, wx = null, pose, fx, bowlFull, toy, carry, bowlHidde
     if (!f || Math.hypot(e.clientX - f.sx, e.clientY - f.sy) > 8) return
     if (edit) setSel(null)
     const p = local(e)
-    if (p.y > 0.5) onFloor?.(clamp(p.x, 0.08, 0.92), clamp(p.y, ...BOUNDS.pet))
+    if (p.y > 0.5) onFloor?.(clamp(p.x, 0.08, 0.92), clamp(p.y, ...BOUNDS.pet), p)
   }
 
   const curtains = owned.includes('curtains') && !room.hidden.includes('curtains')
@@ -310,20 +339,21 @@ export function Room({ tod, wx = null, pose, fx, bowlFull, toy, carry, bowlHidde
           const p = posOf('bowl')
           return (
             <Placed src={bowlFull ? 'shop/food/bowl_basic' : 'shop/food/bowl_empty'} x={p.x} y={p.y} w={widthOf('bowl', p.y)}
-              z={live?.id === 'bowl' ? 140 : undefined}
+              z={live?.id === 'bowl' ? 140 : motion === 'eat' && animReady ? petZ - 1 : undefined /* ест: миска за мордочкой, ничего не закрывает */}
               className={'shadowed ' + (edit ? 'drag ' : '') + (sel === 'bowl' ? 'sel ' : '') + (live?.id === 'bowl' ? 'lift' : '')}
               onPointerDown={e => down(e, 'bowl')} />
           )
         })()}
         {toy && <Placed src={toy} x={toyX} y={clamp(pp.y + 0.01, 0, 0.955)} w={0.08 * petScale} z={petZ + 1} className="shadowed" />}
         <Placed
-          src={key} x={pp.x} y={pp.y} canvas={PET_CANVAS * petScale * (onBed ? 0.9 : 1)} flip={pp.flip}
+          src={key} x={pp.x} y={pp.y} canvas={PET_CANVAS * petScale * (onBed && !animReady ? 0.9 : 1) /* новые кадры уже в правильном масштабе */} flip={pp.flip}
           z={petZ}
           className={'pet-spot' + (onBed || sitOn ? '' : ' shadowed') + (live?.id === 'pet' ? ' lift' : '') + (walkMs ? ' walking' : '')}
-          style={walkMs ? { transition: `left ${walkMs}ms linear, top ${walkMs}ms linear, width ${walkMs}ms linear` } : undefined}
+          style={walkMs ? { transition: ['left', 'top', 'width'].map(p => `${p} ${walkMs}ms linear ${walkDelay}ms`).join(', ') } : undefined}
           onPointerDown={e => down(e, 'pet')}
         >
-          <PetView pose={pose} className={walkMs ? 'hop' : pose === 'idle' || pose === 'sleep' ? 'breathe' : 'bounce'} key={pose + (walkMs ? 'w' : '')} />
+          <PetView key={animReady ? 'animated' : pose + (walkMs ? 'w' : '')} pose={pose} animate={animReady} evening={tod === 'evening'} motion={motion ?? (walkMs ? 'walk' : pose === 'sleep' ? 'sleep' : 'idle')}
+            motionToken={motionToken} className={walkMs ? 'hop' : pose === 'idle' || pose === 'sleep' ? 'breathe' : 'bounce'} />
           {fx && <img className="fx" style={{ top: `${bb[1] * 100}%` }} src={`assets/pet/effects/${fx}.webp`} alt="" key={fx + pose} />}
           {hungry && <img className="fx loop" style={{ top: `${bb[1] * 100 - 14}%` }} src="assets/pet/effects/fx_hunger_bubble.webp" alt="" />}
           {carry && !edit && (
@@ -413,6 +443,8 @@ function HomeMain() {
   }, [])
   useEffect(() => { setManual(null) }, [auto])
   const [action, setAction] = useState<Pose | null>(null)
+  const [motion, setMotion] = useState<CatMotion | null>(null)
+  const [motionToken, setMotionToken] = useState(0)
   const [fx, setFx] = useState<string | null>(null)
   const [toy, setToy] = useState<string | null>(null)
   const [touchOpen, setTouchOpen] = useState(false)
@@ -434,7 +466,11 @@ function HomeMain() {
   const [lastSeen, setLastSeen] = usePersist<Partial<Record<Who, string>>>('last_seen', {})
   useEffect(() => { if (lastSeen.me !== TODAY_KEY) setLastSeen(v => ({ ...v, me: TODAY_KEY })) }, [lastSeen.me, setLastSeen])
   const [walkMs, setWalkMs] = useState(0)
+  const [walkDelay, setWalkDelay] = useState(0)
+  const motionNow = useRef<CatMotion | null>(null)
+  const roomNow = useRef<RoomState>(s.room)
   const [lifted, setLifted] = useState(false)
+  const taps = useRef<number[]>([])
   const [sent, setSent] = usePersist<Record<Who, Record<string, number>>>('sent', { me: {}, him: {} })
   const [, setDaily] = usePersist<DailyDoc>('daily', {})
   // «Написать»: своё сообщение вместо готового касания
@@ -459,8 +495,12 @@ function HomeMain() {
   const walkTimer = useRef<number | undefined>(undefined)
   const walkUntil = useRef(0) // когда кот дойдёт, куда идёт сейчас
   const afterEat = useRef<number | undefined>(undefined)
+  const autoWait = useRef<number | undefined>(undefined)
+  const autoStep = useRef<number | undefined>(undefined)
+  const humanUntil = useRef(0)
+  const bedtimeKey = useRef('')
 
-  useEffect(() => () => { clearTimeout(timer.current); clearTimeout(walkTimer.current); clearTimeout(afterEat.current) }, [])
+  useEffect(() => () => { clearTimeout(timer.current); clearTimeout(walkTimer.current); clearTimeout(afterEat.current); clearTimeout(autoWait.current); clearTimeout(autoStep.current) }, [])
 
   // Режим расстановки закрывается и кнопкой «Готово», и нажатием в любое место вне комнаты
   useEffect(() => {
@@ -475,42 +515,148 @@ function HomeMain() {
 
   const basePose: Pose = tod === 'night' ? 'sleep' : pet.satiety < 25 ? 'sad' : 'idle'
   const pose = lifted ? 'happy' : action ?? basePose
+  // Новые покадровые анимации пока есть только у рыжего котёнка без аксессуара
+  const newCatArt = pet.breed === 'domestic_ginger' && pet.stage === 'baby' && !pet.acc
+  motionNow.current = motion
+  roomNow.current = s.room
+  useEffect(() => {
+    if (tod === 'night') return
+    const t = window.setTimeout(() => {
+      if (pet.satiety < 25) act('sad', 2200, null, null, 'beg')
+      else {
+        const firstMorning = new Date().getHours() >= 7 && localStorage.getItem('cat_last_morning') !== TODAY_KEY
+        if (firstMorning) {
+          localStorage.setItem('cat_last_morning', TODAY_KEY)
+          act('idle', 2400, null, null, 'wake')
+        } else act('idle', 2200, null, null, 'meow')
+      }
+    }, 150)
+    return () => clearTimeout(t)
+    // Greeting happens once when the room opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const previousTod = useRef(tod)
+  useEffect(() => {
+    if (previousTod.current === 'night' && tod !== 'night') act('idle', 2400, null, null, 'wake')
+    previousTod.current = tod
+  }, [tod])
 
-  function act(p: Pose, ms: number, effect: string | null = null, toyIcon: string | null = null) {
+  function act(p: Pose, ms: number, effect: string | null = null, toyIcon: string | null = null, clip?: CatMotion, automatic = false) {
+    if (!automatic) clearTimeout(autoStep.current)
+    if (!automatic && clip !== 'eat') clearTimeout(afterEat.current)
+    if (!automatic) humanUntil.current = Date.now() + ms
     clearTimeout(timer.current)
     setAction(p); setFx(effect); setToy(toyIcon)
-    timer.current = window.setTimeout(() => { setAction(null); setFx(null); setToy(null) }, ms)
+    setMotion(clip ?? (p === 'eat' ? 'eat' : p === 'play' ? 'play' : p === 'happy' ? 'petted' : 'idle'))
+    setMotionToken(n => n + 1)
+    timer.current = window.setTimeout(() => { setAction(null); setMotion(null); setFx(null); setToy(null) }, ms)
   }
-  // Кот идёт в точку пола; возвращает время пути
-  function walkTo(x: number, y: number, face?: boolean) {
-    const cur = s.room.pos.pet ?? petDefault(s.owned)
-    const dist = Math.hypot(x - cur.x, (y - cur.y) * 1.5)
+  // Кот идёт в точку пола; возвращает время пути. into — вещь, в которую можно зайти (кресло, лежанка).
+  function walkTo(x: number, y: number, face?: boolean, opts: { into?: string; delay?: number } = {}) {
+    // Комната из ref: walkTo часто зовут из таймеров, где s.room — состояние на момент их запуска
+    const room = roomNow.current
+    const cur = room.pos.pet ?? petDefault(s.owned)
+    // Новые кадры нарисованы мордой вправо, старые — влево, поэтому отражение у них противоположное
+    const dirFlip = (dx: number, keep?: boolean) => Math.abs(dx) > 0.01 ? (newCatArt ? dx < 0 : dx > 0) : keep
+    const faceFlip = face === undefined ? undefined : newCatArt ? !face : face
+    // Новый кот обходит мебель и не встаёт внутрь вещей; старые позы ходят по прямой, как раньше
+    const obs = newCatArt ? obstaclesOf(s.owned, room) : []
+    const goal = newCatArt && !opts.into ? freeSpot({ x, y }, obs, PET_BOUNDS) : { x, y }
+    const path = newCatArt ? findPath(cur, goal, obs, PET_BOUNDS, opts.into) : [goal]
+    const dist = pathLength(cur, path)
     if (dist < 0.02) {
-      if (face !== undefined && face !== cur.flip) s.setRoom(r => ({ ...r, pos: { ...r.pos, pet: { ...cur, flip: face } } }))
+      const flip = faceFlip ?? cur.flip
+      if (flip !== cur.flip) s.setRoom(r => ({ ...r, pos: { ...r.pos, pet: { ...cur, flip } } }))
       // Уже идёт сюда (например, «Покормить» нажали дважды) — ждём, пока дойдёт
       return Math.max(0, walkUntil.current - Date.now())
     }
-    const ms = Math.round(clamp(dist * 2600, 400, 1800))
+    const total = Math.round(clamp(dist * 2600, 400, 2400))
+    // Новые кадры: сидящий кот сначала встаёт боком (кадры поворота), и только потом идёт, а не едет сидя
+    const sideways = Date.now() < walkUntil.current || SIDE_MOTIONS.includes(motionNow.current as CatMotion)
+    const delay = opts.delay ?? (newCatArt && !sideways ? TURN_MS : 0)
+    let from: Pt = cur, flip = cur.flip
+    const legs = path.map((p, i) => {
+      const dx = p.x - from.x, last = i === path.length - 1
+      // Последний короткий отрезок — сразу мордой, куда просили (к миске), без разворота на месте
+      flip = last && faceFlip !== undefined && (Math.abs(dx) < 0.04 || dirFlip(dx, flip) === faceFlip) ? faceFlip : dirFlip(dx, flip)
+      const ms = Math.max(120, Math.round(total * segLength(from, p) / dist))
+      from = p
+      return { p, ms, flip }
+    })
+    const sum = legs.reduce((a, l) => a + l.ms, 0)
     clearTimeout(walkTimer.current)
-    walkUntil.current = Date.now() + ms
-    setWalkMs(ms)
-    s.setRoom(r => ({ ...r, pos: { ...r.pos, pet: { x, y, flip: face ?? (Math.abs(x - cur.x) > 0.01 ? x > cur.x : cur.flip) } } }))
-    walkTimer.current = window.setTimeout(() => setWalkMs(0), ms)
-    return ms
+    walkUntil.current = Date.now() + delay + sum
+    // Отрезки пути по очереди: каждый — плавный переход left/top; шаги заканчиваются ровно на месте
+    const go = (i: number) => {
+      const l = legs[i]
+      setWalkMs(l.ms); setWalkDelay(i ? 0 : delay)
+      s.setRoom(r => ({ ...r, pos: { ...r.pos, pet: { x: l.p.x, y: l.p.y, flip: l.flip } } }))
+      walkTimer.current = window.setTimeout(() => {
+        if (i + 1 < legs.length) { go(i + 1); return }
+        setWalkMs(0)
+        if (faceFlip !== undefined && faceFlip !== l.flip) s.setRoom(r => ({ ...r, pos: { ...r.pos, pet: { x: l.p.x, y: l.p.y, flip: faceFlip } } }))
+      }, (i ? 0 : delay) + l.ms)
+    }
+    go(0)
+    return delay + sum
   }
-  function onFloor(x: number, y: number) {
+  // Подойти к вещи сбоку, повернуться к ней и понюхать; к когтеточке — встать перед ней и поточить когти
+  function visit(t: Thing, automatic = true) {
+    const cur = roomNow.current.pos.pet ?? petDefault(s.owned)
+    clearTimeout(autoStep.current)
+    if (t.id === 'scratcher') {
+      const ms = walkTo(t.x + 0.03, clamp(t.y + 0.035, ...BOUNDS.pet))
+      autoStep.current = window.setTimeout(() => act('idle', 3000 + Math.random() * 2000, null, null, 'scratch', automatic), ms)
+      return ms + 4000
+    }
+    let side = cur.x < t.x ? -1 : 1
+    const gap = t.w * 0.45 + 0.1
+    if (t.x + side * gap < 0.1 || t.x + side * gap > 0.9) side = -side
+    const x = t.x + side * gap
+    const ms = walkTo(x, clamp(t.y - 0.01, ...BOUNDS.pet), x < t.x)
+    autoStep.current = window.setTimeout(() => act('idle', 1400, null, null, 'sniff', automatic), ms)
+    return ms + 1400
+  }
+  // Запрыгнуть на кресло или в лежанку: подойти к переднему краю, присесть и перескочить внутрь
+  function hopOnto(t: Thing, automatic = true, after?: () => void) {
+    const cur = roomNow.current.pos.pet ?? petDefault(s.owned)
+    const side = cur.x < t.x ? 1 : -1
+    const seat = { x: t.x - (t.id === 'bed' ? 0.02 : 0), y: clamp(t.y - 0.045, ...BOUNDS.pet) }
+    // Разбег сбоку-спереди, чтобы прыжок шёл туда же, куда кот смотрит
+    const ms = walkTo(clamp(seat.x - side * 0.09, 0.08, 0.92), clamp(t.y + 0.03, ...BOUNDS.pet), side > 0)
+    clearTimeout(autoStep.current)
+    autoStep.current = window.setTimeout(() => {
+      act('idle', 720, null, null, 'jump_up', automatic)
+      autoStep.current = window.setTimeout(() => {
+        const hop = walkTo(seat.x, seat.y, side > 0, { into: t.id, delay: 0 })
+        autoStep.current = window.setTimeout(after ?? (() => act('idle', 20000 + Math.random() * 40000, null, null, 'loaf', automatic)), Math.max(hop, 600))
+      }, 130)
+    }, ms)
+    return ms + 900
+  }
+  // Какая мебель под пальцем (по картинке предмета, передняя — первой)
+  function thingAt(p: Pt) {
+    return thingsOf(s.owned, roomNow.current)
+      .filter(t => !WALKABLE.has(t.id) && Math.abs(p.x - t.x) < t.w * 0.45 && p.y <= t.y + 0.01 && p.y >= t.y - t.h)
+      .sort((a, b) => b.y - a.y)[0]
+  }
+  function onFloor(x: number, y: number, raw?: Pt) {
     if (tod === 'night') { s.toast(`${pet.name} спит`, 'common/moon'); return }
     stopEating()
-    walkTo(x, y)
+    // Нажали на мебель: на кресло и лежанку кот запрыгивает, к остальному подходит и нюхает
+    const hit = newCatArt && raw ? thingAt(raw) : undefined
+    if (hit) { humanUntil.current = Date.now() + (HOPS.includes(hit.id) ? hopOnto(hit, false) : visit(hit, false)); return }
+    humanUntil.current = Date.now() + walkTo(x, y)
   }
   // Кота увели в другое место (нажали на пол или перенесли), пока он шёл к миске или ел, — там он есть не будет
   function stopEating() {
     clearTimeout(timer.current); clearTimeout(afterEat.current)
-    setAtBowl(false); setAction(null); setFx(null); setToy(null)
+    clearTimeout(autoStep.current)
+    setAtBowl(false); setAction(null); setMotion(null); setFx(null); setToy(null)
   }
   // Держались за руки: кот радуется, раз в день — монеты каждому
   function joined() {
-    act('happy', 2600, 'fx_hearts')
+    act('happy', 2600, 'fx_hearts', null, 'celebrate')
     s.setPet(p => ({ ...p, happiness: Math.min(100, p.happiness + 10) }))
     if (s.game.me?.hands !== TODAY_KEY) {
       s.setGame(gm => ({ ...gm, me: { ...gm.me, hands: TODAY_KEY } }))
@@ -518,9 +664,13 @@ function HomeMain() {
     } else s.toast('Держитесь за руки', 'common/two_hearts')
   }
   function tapPet() {
-    if (tod === 'night' && !action) { s.toast(`${pet.name} спит`, 'common/moon'); return }
+    if (tod === 'night') { s.toast(`${pet.name} спит`, 'common/moon'); act('sleep', 600, null, null, 'sleep_touch'); return }
     s.setPet(p => ({ ...p, happiness: Math.min(100, p.happiness + 2) }))
-    act('happy', 1800, 'fx_hearts')
+    if (motionNow.current === 'roll') return // катается — не сбиваем, пусть докатается
+    const now = Date.now()
+    taps.current = [...taps.current.filter(t => now - t < 4000), now]
+    if (taps.current.length >= 3) { taps.current = []; act('happy', 1800, 'fx_hearts', null, 'roll') }
+    else act('happy', 2500, 'fx_hearts', null, 'petted')
   }
   function feed() {
     if (pet.satiety >= 90) { s.toast(`${pet.name} ещё сытый, покормишь позже`, 'shop/food/bowl_basic'); return }
@@ -531,25 +681,30 @@ function HomeMain() {
     s.setPet(p => ({ ...p, satiety: Math.min(100, p.satiety + 50) }))
     s.toast(free ? 'Покормили · бесплатно, с колеса' : 'Покормили · −5', 'shop/food/bowl_basic')
     if (tod === 'night') return
-    /* Подходит к нашей миске и ест из неё. В картинке «ест» миска уже нарисована — левее центра кота
-       (у котёнка на 0.137 ширины холста, у взрослого на 0.153). Ставим кота так, чтобы эта миска встала
-       ровно на место миски в комнате, а комнатную на время еды прячем: выглядит, будто он ест из неё. */
+    clearTimeout(autoStep.current)
+    // Подходит к миске. В новых кадрах котёнка миска отдельно; в старых позах она нарисована вместе с котом.
     const bowl = bowlPos(s.room.pos.bowl)
     clearTimeout(timer.current)
+    setAction(null); setMotion(null)
     const cur = s.room.pos.pet ?? petDefault(s.owned)
-    const off = (pet.stage === 'adult' ? 0.153 : 0.137) * PET_CANVAS * depth(bowl.y) / depth(0.915)
+    // Где миска относительно центра кота. Новые кадры «ест»: рот на 0.24 ширины холста, а миску ставим
+    // чуть дальше, чтобы в неё нырял только нос и мордочку было видно. Старые позы: центр нарисованной миски.
+    const mouth = newCatArt ? 0.31 : pet.stage === 'adult' ? 0.153 : 0.137
+    const off = mouth * PET_CANVAS * depth(bowl.y) / depth(0.915)
     let right = cur.x < bowl.x // подходит слева — смотрит вправо, миска у него справа
     if (right && bowl.x - off < 0.06) right = false
     if (!right && bowl.x + off > 0.94) right = true
-    const x = right ? bowl.x - off : bowl.x + off, y = clamp(bowl.y, ...BOUNDS.pet)
+    const x = right ? bowl.x - off : bowl.x + off, y = clamp(bowl.y - (newCatArt ? 0.012 : 0), ...BOUNDS.pet)
     const ms = walkTo(x, y, right)
-    timer.current = window.setTimeout(() => { setAtBowl(true); act('eat', 2600) }, ms)
+    humanUntil.current = Date.now() + ms + 3000
+    timer.current = window.setTimeout(() => { setAtBowl(true); act('eat', 2600, null, null, 'eat') }, ms)
     // Поел — отходит на шаг, чтобы не загораживать миску
     clearTimeout(afterEat.current)
     afterEat.current = window.setTimeout(() => {
       if (document.visibilityState !== 'visible') return
-      walkTo(clamp(x + (right ? -0.14 : 0.14), 0.08, 0.92), clamp(y - 0.03, ...BOUNDS.pet), !right)
-    }, ms + 2700)
+      const backMs = walkTo(clamp(x + (right ? -0.14 : 0.14), 0.08, 0.92), clamp(y - 0.03, ...BOUNDS.pet), !right)
+      if (Math.random() < .5) autoStep.current = window.setTimeout(() => act('idle', 2200, null, null, 'groom', true), backMs)
+    }, ms + 2500)
   }
   function play() {
     const toys = SHOP.toys.filter(t => s.owned.includes(t.id))
@@ -557,7 +712,97 @@ function HomeMain() {
     const t = toys[Math.floor(Math.random() * toys.length)]
     s.setPet(p => ({ ...p, happiness: Math.min(100, p.happiness + 10) }))
     act('play', 2600, 'fx_sparkles', t.icon)
+    if (Math.random() < 1 / 3) autoStep.current = window.setTimeout(() => {
+      setMotion('run')
+      const ms = walkTo(Math.random() < .5 ? .15 : .85, .85)
+      autoStep.current = window.setTimeout(() => setMotion(null), ms)
+    }, 2650)
   }
+
+  useEffect(() => onEvent(e => {
+    if (e.mine || e.kind !== 'touch' || lifted || pet.breed !== 'domestic_ginger' || pet.stage !== 'baby') return
+    clearTimeout(autoStep.current)
+    const greet = () => {
+      const ms = walkTo(.5, .84)
+      autoStep.current = window.setTimeout(() => act('idle', 1200, null, null, 'meow', true), ms)
+    }
+    const delay = Math.max(0, humanUntil.current - Date.now())
+    if (delay) autoStep.current = window.setTimeout(greet, delay)
+    else greet()
+  }), [lifted, pet.breed, pet.stage, s.room.pos])
+
+  const previousLevel = useRef(pet.level)
+  useEffect(() => {
+    if (pet.level > previousLevel.current && tod !== 'night' && pet.breed === 'domestic_ginger' && pet.stage === 'baby') {
+      clearTimeout(autoStep.current)
+      autoStep.current = window.setTimeout(() => act('happy', 2400, 'fx_sparkles', null, 'celebrate', true),
+        Math.max(0, humanUntil.current - Date.now()) + 500)
+    }
+    previousLevel.current = pet.level
+    // The level effect responds only to the new level, not intermediate animation state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pet.level])
+
+  // Занятия запускаются только когда кот свободен. Пользовательское действие сбрасывает
+  // отложенный второй шаг (например, подход к окну), поэтому кот не уходит самовольно.
+  useEffect(() => {
+    clearTimeout(autoWait.current)
+    if (tod === 'night' || action || motion || walkMs || lifted || edit || pet.breed !== 'domestic_ginger' || pet.stage !== 'baby') return
+    const hungry = pet.satiety < 25
+    autoWait.current = window.setTimeout(() => {
+      if (document.visibilityState !== 'visible') return
+      const now = new Date()
+      if (tod === 'evening' && now.getHours() === 22 && now.getMinutes() >= 30 && bedtimeKey.current !== TODAY_KEY
+        && s.owned.includes('bed') && !s.room.hidden.includes('bed')) {
+        bedtimeKey.current = TODAY_KEY
+        const bed = thingsOf(s.owned, roomNow.current).find(t => t.id === 'bed')
+        if (bed) {
+          hopOnto(bed, true, () => act('sleep', 3600000, null, null, 'sleep', true))
+          return
+        }
+      }
+      if (hungry) {
+        const bowl = bowlPos(s.room.pos.bowl)
+        const ms = walkTo(clamp(bowl.x - .12, .08, .92), clamp(bowl.y, ...BOUNDS.pet))
+        autoStep.current = window.setTimeout(() => act('sad', 1800, null, null, 'sniff', true), ms)
+        return
+      }
+      const weather = wx?.kind === 'rain' || wx?.kind === 'snow'
+      const scratcher = s.owned.includes('scratcher') && !s.room.hidden.includes('scratcher')
+      const things = thingsOf(s.owned, roomNow.current)
+      const seats = things.filter(t => HOPS.includes(t.id))
+      // Есть к чему подойти: мебель, которую кот обходит (кроме когтеточки — у неё своё занятие)
+      const sights = things.filter(t => !WALKABLE.has(t.id) && t.id !== 'scratcher' && !HOPS.includes(t.id))
+      const choices: [string, number][] = [
+        ['walk', 20], ...(sights.length ? [['sniff', 15] as [string, number]] : []), ['loaf', tod === 'evening' ? 30 : 20], ['groom', 10],
+        ['window', weather || away >= 2 ? 35 : 10], ...(scratcher ? [['scratch', 10] as [string, number]] : []),
+        ...(seats.length ? [['seat', 10] as [string, number]] : []),
+        ...(pet.happiness > 80 ? [['run', 5] as [string, number]] : []),
+      ]
+      let roll = Math.random() * choices.reduce((sum, [, weight]) => sum + weight, 0)
+      const choice = choices.find(([, weight]) => (roll -= weight) < 0)?.[0] ?? 'walk'
+      if (choice === 'loaf') act('idle', 20000 + Math.random() * 40000, null, null, 'loaf', true)
+      else if (choice === 'groom') act('idle', 2200, null, null, 'groom', true)
+      else if (choice === 'walk') walkTo(.15 + Math.random() * .7, .76 + Math.random() * .16)
+      else if (choice === 'sniff') visit(sights[Math.floor(Math.random() * sights.length)])
+      else if (choice === 'window') {
+        const ms = walkTo(.5, .73)
+        autoStep.current = window.setTimeout(() => act('idle', 30000 + Math.random() * 30000, null, null, 'window', true), ms)
+      } else if (choice === 'scratch') {
+        const p = things.find(t => t.id === 'scratcher')
+        if (p) visit(p)
+      } else if (choice === 'seat') {
+        hopOnto(seats[Math.floor(Math.random() * seats.length)])
+      } else if (choice === 'run') {
+        setMotion('run')
+        const ms = walkTo(Math.random() < .5 ? .16 : .84, .84)
+        autoStep.current = window.setTimeout(() => { setMotion(null); walkTo(Math.random() < .5 ? .16 : .84, .84) }, ms)
+      }
+    }, hungry ? 15000 + Math.random() * 10000 : 20000 + Math.random() * 20000)
+    return () => clearTimeout(autoWait.current)
+    // The store actions are stable; the timer is reset when the room's active state changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tod, action, motion, walkMs, lifted, edit, pet.breed, pet.stage, pet.satiety, pet.happiness, wx?.kind, away])
   function sendTouch(t: (typeof TOUCHES)[number], text?: string) {
     setSent(x => ({ ...x, me: { ...x.me, [t.id]: (x.me[t.id] ?? 0) + 1 } }))
     setDaily(d => ({ ...d, me: { ...d.me, touch: TODAY_KEY } }))
@@ -583,7 +828,7 @@ function HomeMain() {
       return n
     })
     if (metToday) s.toast('Отметка убрана', 'meetings/meet_empty')
-    else { s.toast(`Встреча №${s.meetCount + 1}!`, 'meetings/meet_button'); sendEvent('meet', { day: TODAY_KEY }) }
+    else { s.toast(`Встреча №${s.meetCount + 1}!`, 'meetings/meet_button'); sendEvent('meet', { day: TODAY_KEY }); act('happy', 2400, 'fx_sparkles', null, 'celebrate') }
   }
 
   const days = s.daysTogether
@@ -611,8 +856,10 @@ function HomeMain() {
 
       <div>
         <div className="room-wrap">
-          <Room tod={tod} wx={wx} pose={pose} fx={fx} onPet={tapPet} bowlFull={pet.satiety >= HUNGRY} toy={toy} bowlHidden={pose === 'eat' && atBowl}
-            edit={edit} onEditDone={() => setEdit(false)} walkMs={walkMs} onFloor={onFloor} onPetDrag={d => { if (d) stopEating(); setLifted(d) }}
+          <Room tod={tod} wx={wx} pose={pose} fx={fx} onPet={tapPet} bowlFull={pet.satiety >= HUNGRY} toy={toy}
+            bowlHidden={pose === 'eat' && atBowl && !newCatArt}
+            motion={lifted ? 'lifted' : walkMs ? motion === 'run' || motion === 'jump_up' ? motion : 'walk' : motion ?? (pose === 'sleep' ? 'sleep' : pose === 'sad' ? 'sad' : 'idle')} motionToken={motionToken}
+            edit={edit} onEditDone={() => setEdit(false)} walkMs={walkMs} walkDelay={walkDelay} onFloor={onFloor} onPetDrag={d => { if (d) stopEating(); else if (lifted) act('idle', 550, null, null, 'lifted_land'); setLifted(d) }}
             carry={lifted || walkMs ? null : carry} />
           {!edit && <HoldHands onJoined={joined} />}
           <div className="room-ui">
@@ -623,7 +870,7 @@ function HomeMain() {
             </button>
             <div className="tod">
               {(['day', 'evening', 'night'] as Tod[]).map(t => (
-                <button key={t} className={t === tod ? 'on' : ''} onClick={() => { setManual(t === auto ? null : t); setAction(null) }} aria-label={t}>
+                <button key={t} className={t === tod ? 'on' : ''} onClick={() => { setManual(t === auto ? null : t); setAction(null); setMotion(null) }} aria-label={t}>
                   <Img src={t === 'day' ? 'common/sun' : t === 'evening' ? 'common/cloud' : 'common/moon'} />
                 </button>
               ))}

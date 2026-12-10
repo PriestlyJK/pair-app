@@ -1,0 +1,1057 @@
+{
+  "version": 3,
+  "breed": "domestic_ginger",
+  "stage": "baby",
+  "canvas": [
+    512,
+    512
+  ],
+  "groundY": 481,
+  "clips": {
+    "idle": {
+      "frames": [
+        {
+          "file": "sit_1.webp",
+          "duration": 3200,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "stand": {
+      "frames": [
+        {
+          "file": "stand_1.webp",
+          "duration": 3200,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "blink": {
+      "frames": [
+        {
+          "file": "sit_1.webp",
+          "duration": 100,
+          "airborne": false
+        },
+        {
+          "file": "blink_1.webp",
+          "duration": 60,
+          "airborne": false
+        },
+        {
+          "file": "blink_2.webp",
+          "duration": 60,
+          "airborne": false
+        },
+        {
+          "file": "blink_1.webp",
+          "duration": 60,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 120,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "tail": {
+      "frames": [
+        {
+          "file": "sit_1.webp",
+          "duration": 120,
+          "airborne": false
+        },
+        {
+          "file": "tail_1.webp",
+          "duration": 420,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 320,
+          "airborne": false
+        },
+        {
+          "file": "tail_1.webp",
+          "duration": 420,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 120,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "look_left": {
+      "frames": [
+        {
+          "file": "sit_1.webp",
+          "duration": 100,
+          "airborne": false
+        },
+        {
+          "file": "look_1.webp",
+          "duration": 1200,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 100,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "look_right": {
+      "frames": [
+        {
+          "file": "sit_1.webp",
+          "duration": 100,
+          "airborne": false
+        },
+        {
+          "file": "look_2.webp",
+          "duration": 1200,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 100,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "petted": {
+      "frames": [
+        {
+          "file": "petted_1.webp",
+          "duration": 300,
+          "airborne": false
+        },
+        {
+          "file": "petted_2.webp",
+          "duration": 300,
+          "airborne": false
+        },
+        {
+          "file": "petted_3.webp",
+          "duration": 300,
+          "airborne": false
+        },
+        {
+          "file": "petted_2.webp",
+          "duration": 300,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "turn": {
+      "frames": [
+        {
+          "file": "sit_1.webp",
+          "duration": 90,
+          "airborne": false
+        },
+        {
+          "file": "turn_2.webp",
+          "duration": 90,
+          "airborne": false
+        },
+        {
+          "file": "turn_3.webp",
+          "duration": 90,
+          "airborne": false
+        },
+        {
+          "file": "stand_1.webp",
+          "duration": 90,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "turn_back": {
+      "frames": [
+        {
+          "file": "stand_1.webp",
+          "duration": 90,
+          "airborne": false
+        },
+        {
+          "file": "turn_3.webp",
+          "duration": 90,
+          "airborne": false
+        },
+        {
+          "file": "turn_2.webp",
+          "duration": 90,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 90,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "walk": {
+      "frames": [
+        {
+          "file": "walk_1.webp",
+          "duration": 100,
+          "airborne": false
+        },
+        {
+          "file": "walk_2.webp",
+          "duration": 100,
+          "airborne": false
+        },
+        {
+          "file": "walk_3.webp",
+          "duration": 100,
+          "airborne": false
+        },
+        {
+          "file": "walk_4.webp",
+          "duration": 100,
+          "airborne": false
+        },
+        {
+          "file": "walk_5.webp",
+          "duration": 100,
+          "airborne": false
+        },
+        {
+          "file": "walk_6.webp",
+          "duration": 100,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "eat": {
+      "frames": [
+        {
+          "file": "eat_1.webp",
+          "duration": 180,
+          "airborne": false
+        },
+        {
+          "file": "eat_2.webp",
+          "duration": 180,
+          "airborne": false
+        },
+        {
+          "file": "eat_3.webp",
+          "duration": 180,
+          "airborne": false
+        },
+        {
+          "file": "eat_4.webp",
+          "duration": 180,
+          "airborne": false
+        },
+        {
+          "file": "eat_3.webp",
+          "duration": 180,
+          "airborne": false
+        },
+        {
+          "file": "eat_4.webp",
+          "duration": 180,
+          "airborne": false
+        },
+        {
+          "file": "eat_3.webp",
+          "duration": 180,
+          "airborne": false
+        },
+        {
+          "file": "eat_4.webp",
+          "duration": 180,
+          "airborne": false
+        },
+        {
+          "file": "eat_3.webp",
+          "duration": 180,
+          "airborne": false
+        },
+        {
+          "file": "eat_4.webp",
+          "duration": 180,
+          "airborne": false
+        },
+        {
+          "file": "eat_5.webp",
+          "duration": 420,
+          "airborne": false
+        },
+        {
+          "file": "eat_1.webp",
+          "duration": 180,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "lie_down": {
+      "frames": [
+        {
+          "file": "lie_down_1.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "lie_down_2.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "lie_down_3.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "lie_down_4.webp",
+          "duration": 250,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "sleep": {
+      "frames": [
+        {
+          "file": "sleep_1.webp",
+          "duration": 1400,
+          "airborne": false
+        },
+        {
+          "file": "sleep_2.webp",
+          "duration": 1400,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "dream": {
+      "frames": [
+        {
+          "file": "sleep_1.webp",
+          "duration": 1400,
+          "airborne": false
+        },
+        {
+          "file": "sleep_3.webp",
+          "duration": 600,
+          "airborne": false
+        },
+        {
+          "file": "sleep_1.webp",
+          "duration": 1400,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "sleep_touch": {
+      "frames": [
+        {
+          "file": "sleep_1.webp",
+          "duration": 120,
+          "airborne": false
+        },
+        {
+          "file": "sleep_2.webp",
+          "duration": 140,
+          "airborne": false
+        },
+        {
+          "file": "sleep_1.webp",
+          "duration": 120,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "wake": {
+      "frames": [
+        {
+          "file": "wake_1.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "wake_2.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "wake_3.webp",
+          "duration": 600,
+          "airborne": false
+        },
+        {
+          "file": "wake_4.webp",
+          "duration": 600,
+          "airborne": false
+        },
+        {
+          "file": "wake_5.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 250,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "play": {
+      "frames": [
+        {
+          "file": "play_1.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "play_2.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "play_1.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "play_2.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "play_3.webp",
+          "duration": 120,
+          "airborne": true
+        },
+        {
+          "file": "play_4.webp",
+          "duration": 120,
+          "airborne": false
+        },
+        {
+          "file": "play_5.webp",
+          "duration": 120,
+          "airborne": false
+        },
+        {
+          "file": "play_6.webp",
+          "duration": 120,
+          "airborne": false
+        },
+        {
+          "file": "play_5.webp",
+          "duration": 120,
+          "airborne": false
+        },
+        {
+          "file": "play_6.webp",
+          "duration": 120,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "celebrate": {
+      "frames": [
+        {
+          "file": "celebrate_1.webp",
+          "duration": 90,
+          "airborne": false
+        },
+        {
+          "file": "celebrate_2.webp",
+          "duration": 90,
+          "airborne": false
+        },
+        {
+          "file": "celebrate_3.webp",
+          "duration": 90,
+          "airborne": true
+        },
+        {
+          "file": "celebrate_4.webp",
+          "duration": 90,
+          "airborne": true
+        },
+        {
+          "file": "celebrate_5.webp",
+          "duration": 90,
+          "airborne": true
+        },
+        {
+          "file": "celebrate_6.webp",
+          "duration": 90,
+          "airborne": false
+        },
+        {
+          "file": "celebrate_1.webp",
+          "duration": 90,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "lifted": {
+      "frames": [
+        {
+          "file": "lifted_1.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "lifted_2.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "lifted_1.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "lifted_3.webp",
+          "duration": 220,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "lifted_land": {
+      "frames": [
+        {
+          "file": "lifted_4.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "lifted_5.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 100,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "ear": {
+      "frames": [
+        {
+          "file": "sit_1.webp",
+          "duration": 140,
+          "airborne": false
+        },
+        {
+          "file": "ear_1.webp",
+          "duration": 140,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 140,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "meow": {
+      "frames": [
+        {
+          "file": "sit_1.webp",
+          "duration": 100,
+          "airborne": false
+        },
+        {
+          "file": "meow_1.webp",
+          "duration": 150,
+          "airborne": false
+        },
+        {
+          "file": "meow_2.webp",
+          "duration": 500,
+          "airborne": false
+        },
+        {
+          "file": "meow_1.webp",
+          "duration": 150,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 100,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "beg": {
+      "frames": [
+        {
+          "file": "beg_1.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "beg_2.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "beg_3.webp",
+          "duration": 1200,
+          "airborne": false
+        },
+        {
+          "file": "beg_2.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "beg_1.webp",
+          "duration": 200,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "yawn": {
+      "frames": [
+        {
+          "file": "yawn_1.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "yawn_2.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "yawn_3.webp",
+          "duration": 600,
+          "airborne": false
+        },
+        {
+          "file": "yawn_4.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 100,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "groom": {
+      "frames": [
+        {
+          "file": "groom_1.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "groom_2.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "groom_3.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "groom_4.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "groom_5.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "groom_4.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "groom_5.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "groom_6.webp",
+          "duration": 220,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 220,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "loaf": {
+      "frames": [
+        {
+          "file": "loaf_1.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "loaf_2.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "loaf_3.webp",
+          "duration": 250,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "loaf_hold": {
+      "frames": [
+        {
+          "file": "loaf_3.webp",
+          "duration": 1800,
+          "airborne": false
+        },
+        {
+          "file": "loaf_4.webp",
+          "duration": 700,
+          "airborne": false
+        },
+        {
+          "file": "loaf_3.webp",
+          "duration": 1800,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "loaf_exit": {
+      "frames": [
+        {
+          "file": "loaf_3.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "loaf_2.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "loaf_1.webp",
+          "duration": 250,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 100,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "sad": {
+      "frames": [
+        {
+          "file": "sad_1.webp",
+          "duration": 900,
+          "airborne": false
+        },
+        {
+          "file": "sad_2.webp",
+          "duration": 900,
+          "airborne": false
+        },
+        {
+          "file": "sad_3.webp",
+          "duration": 900,
+          "airborne": false
+        },
+        {
+          "file": "sad_2.webp",
+          "duration": 900,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "roll": {
+      "frames": [
+        {
+          "file": "roll_1.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "roll_2.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "roll_3.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "roll_4.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "roll_3.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "roll_4.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "roll_5.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "roll_6.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 200,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "run": {
+      "frames": [
+        {
+          "file": "run_1.webp",
+          "duration": 80,
+          "airborne": false
+        },
+        {
+          "file": "run_2.webp",
+          "duration": 80,
+          "airborne": true
+        },
+        {
+          "file": "run_3.webp",
+          "duration": 80,
+          "airborne": false
+        },
+        {
+          "file": "run_4.webp",
+          "duration": 80,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "sniff": {
+      "frames": [
+        {
+          "file": "sniff_1.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "sniff_2.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "sniff_3.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "sniff_2.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "sniff_3.webp",
+          "duration": 200,
+          "airborne": false
+        },
+        {
+          "file": "sniff_1.webp",
+          "duration": 200,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "jump_up": {
+      "frames": [
+        {
+          "file": "jump_up_1.webp",
+          "duration": 120,
+          "airborne": false
+        },
+        {
+          "file": "jump_up_2.webp",
+          "duration": 120,
+          "airborne": false
+        },
+        {
+          "file": "jump_up_3.webp",
+          "duration": 120,
+          "airborne": true
+        },
+        {
+          "file": "jump_up_4.webp",
+          "duration": 120,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "back": {
+      "frames": [
+        {
+          "file": "back_1.webp",
+          "duration": 3200,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "window_tail": {
+      "frames": [
+        {
+          "file": "back_1.webp",
+          "duration": 700,
+          "airborne": false
+        },
+        {
+          "file": "window_1.webp",
+          "duration": 300,
+          "airborne": false
+        },
+        {
+          "file": "back_1.webp",
+          "duration": 700,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "window_look": {
+      "frames": [
+        {
+          "file": "back_1.webp",
+          "duration": 400,
+          "airborne": false
+        },
+        {
+          "file": "window_2.webp",
+          "duration": 1500,
+          "airborne": false
+        },
+        {
+          "file": "back_1.webp",
+          "duration": 400,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    },
+    "scratch": {
+      "frames": [
+        {
+          "file": "scratch_1.webp",
+          "duration": 160,
+          "airborne": false
+        },
+        {
+          "file": "scratch_2.webp",
+          "duration": 160,
+          "airborne": false
+        },
+        {
+          "file": "scratch_3.webp",
+          "duration": 160,
+          "airborne": false
+        },
+        {
+          "file": "scratch_4.webp",
+          "duration": 160,
+          "airborne": false
+        },
+        {
+          "file": "scratch_3.webp",
+          "duration": 160,
+          "airborne": false
+        },
+        {
+          "file": "scratch_4.webp",
+          "duration": 160,
+          "airborne": false
+        },
+        {
+          "file": "scratch_1.webp",
+          "duration": 160,
+          "airborne": false
+        }
+      ],
+      "loop": true
+    },
+    "tail_wrap": {
+      "frames": [
+        {
+          "file": "sit_1.webp",
+          "duration": 120,
+          "airborne": false
+        },
+        {
+          "file": "tail_3.webp",
+          "duration": 1600,
+          "airborne": false
+        },
+        {
+          "file": "sit_1.webp",
+          "duration": 120,
+          "airborne": false
+        }
+      ],
+      "loop": false
+    }
+  }
+}

@@ -181,6 +181,7 @@ textarea.input { resize: none; min-height: 70px; }
 .ri { position: absolute; transform: translate(-50%, -100%); }
 .ri > img, .flipper > img { width: 100%; height: auto; display: block; }
 .flipper { transform: scaleX(-1); }
+.flipper.off { transform: none; }
 .ri.crop { overflow: hidden; }
 .ri.crop > img { max-width: none; }
 .ri.shadowed::after { content: ''; position: absolute; left: calc(var(--l, 10%) + 4%); right: calc(var(--r, 10%) + 4%); bottom: calc(var(--fl, 2%) - 3.5%); height: 8%; border-radius: 50%; background: radial-gradient(rgba(70, 38, 22, .38), transparent 70%); z-index: -1; }
@@ -193,6 +194,11 @@ textarea.input { resize: none; min-height: 70px; }
 .pet.bounce { animation: bounce .5s ease; }
 @keyframes bounce { 30% { transform: scale(1.05, .94); } 60% { transform: scale(.97, 1.04) translateY(-4%); } }
 .pet.breathe > img.body { animation: breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.pet.anim > img.body { transition: transform .1s ease-out; transform-origin: 50% 100%; position: relative; }
+.pet.anim { position: relative; }
+.pet.anim > img.body.under { position: absolute; left: 0; top: 0; opacity: 0; } /* предыдущий кадр, пока проявляется новый */
+.pet.anim.breathe > img.body { animation: none; }
+.pet.anim.breathe { animation: breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes breathe { 50% { transform: scale(1.012, .985); } }
 .fx { position: absolute; left: 50%; top: 0; width: 70%; transform: translate(-50%, -30%); animation: fx 1.8s ease-out forwards; pointer-events: none; }
 @keyframes fx { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%) scale(1.1); } }
@@ -987,7 +993,7 @@ textarea.dwrite { flex: none; min-height: 34dvh; resize: none; font-size: 16px; 
 /* Кот что-то принёс: касание от партнёра или мысль о том, кто давно не заходил */
 .carry { position: absolute; left: 20%; width: 26%; aspect-ratio: 1; padding: 0; border: 0; background: none; transform: translate(-50%, 0); animation: float 2.6s ease-in-out infinite; z-index: 2; cursor: pointer; }
 .carry-in { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: rgba(255, 250, 244, .92); box-shadow: 0 3px 10px rgba(70, 38, 22, .22); }
-.flipper .carry-in { transform: scaleX(-1); } /* кот смотрит в другую сторону — картинка внутри всё равно прямо */
+.flipper:not(.off) .carry-in { transform: scaleX(-1); } /* кот смотрит в другую сторону — картинка внутри всё равно прямо */
 .carry-in > img { width: 74%; height: auto; }
 .carry.ava .carry-in > .ava { width: 78% !important; height: 78% !important; }
 .carry .carry-heart { position: absolute; right: -8%; bottom: -6%; width: 44% !important; }
